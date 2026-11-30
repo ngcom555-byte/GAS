@@ -50,9 +50,7 @@
       border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;
     }
     .btn:disabled { background: #9ca3af; }
-    .btn-secondary {
-      background: #e5e7eb; color: #1f2937;
-    }
+    .btn-secondary { background: #e5e7eb; color: #1f2937; }
     .quick-btns { display: flex; gap: 6px; margin-top: 6px; }
     .q-btn {
       flex: 1; padding: 7px 4px; font-size: 12px; background: #f3f4f6; border: 1px solid var(--border);
@@ -178,7 +176,6 @@
     </div>
   </div>
 
-  <!-- 利用者選択モーダル -->
   <div id="userModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-title">利用者を選択してください</div>
@@ -190,7 +187,6 @@
     </div>
   </div>
 
-  <!-- マシン設定編集モーダル -->
   <div id="editMachineModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-title">マシン設定を編集</div>
@@ -212,7 +208,6 @@
     </div>
   </div>
 
-  <!-- 履歴修正モーダル -->
   <div id="editModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-title">記録を修正</div>
@@ -316,7 +311,7 @@
       const res = await fetch(url, { method: 'GET', redirect: 'follow' });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'API error');
-      return json.data;
+      return json.data || {};
     }
 
     async function callApiPost(payloadObj) {
@@ -328,22 +323,25 @@
       });
       const json = await res.json();
       if (!json.ok) throw new Error(json.error || 'API error');
-      return json.data;
+      return json.data || {};
     }
 
     function saveDraftState() {
-      if (!uiState.user) return;
-      const machine = document.getElementById('machineSelect').value;
-      if (!machine) return;
-      if (!uiState.draftByUser[uiState.user]) uiState.draftByUser[uiState.user] = {};
-      uiState.draftByUser[uiState.user][machine] = {
-        posture: document.getElementById('postureInput').value,
-        weight: document.getElementById('weightInput').value,
-        reps: document.getElementById('repsInput').value,
-        sets: document.getElementById('setsInput').value,
-        note: document.getElementById('logNoteInput').value
-      };
-      persistUiState();
+      try {
+        if (!uiState.user) return;
+        const machine = document.getElementById('machineSelect').value;
+        if (!machine) return;
+        if (!uiState.draftByUser || typeof uiState.draftByUser !== 'object') uiState.draftByUser = {};
+        if (!uiState.draftByUser[uiState.user]) uiState.draftByUser[uiState.user] = {};
+        uiState.draftByUser[uiState.user][machine] = {
+          posture: document.getElementById('postureInput').value,
+          weight: document.getElementById('weightInput').value,
+          reps: document.getElementById('repsInput').value,
+          sets: document.getElementById('setsInput').value,
+          note: document.getElementById('logNoteInput').value
+        };
+        persistUiState();
+      } catch (e) {}
     }
 
     function openUserModal() {
@@ -364,32 +362,45 @@
     }
 
     function updateUserHeader() {
-      const btn = document.getElementById('currentUserBtn');
-      const u = uiState.user;
-      btn.textContent = u ? ('利用者：' + u + ' ▾') : '利用者：未選択 ▾';
-      document.getElementById('machineListLabel').textContent = (u || '利用者') + ' の登録済みマシン一覧';
-      document.getElementById('historyListLabel').textContent = (u || '利用者') + ' の直近記録';
+      try {
+        const btn = document.getElementById('currentUserBtn');
+        const u = uiState.user;
+        if (btn) btn.textContent = u ? ('利用者：' + u + ' ▾') : '利用者：未選択 ▾';
+        const mLabel = document.getElementById('machineListLabel');
+        const hLabel = document.getElementById('historyListLabel');
+        if (mLabel) mLabel.textContent = (u || '利用者') + ' の登録済みマシン一覧';
+        if (hLabel) hLabel.textContent = (u || '利用者') + ' の直近記録';
+      } catch (e) {}
     }
 
     window.addEventListener('DOMContentLoaded', async function() {
-      loadUiState();
-      loadCachedData();
-      updateUserHeader();
-      if (uiState.activeTab) {
-        switchTab(uiState.activeTab, true);
-      }
-      if (!uiState.user || !ALLOWED_USERS.includes(uiState.user)) {
-        openUserModal();
-      }
-      renderUserViews();
+      try { loadUiState(); } catch (e) {}
+      try { loadCachedData(); } catch (e) {}
+      try { updateUserHeader(); } catch (e) {}
+      try {
+        if (uiState.activeTab) switchTab(uiState.activeTab, true);
+      } catch (e) {}
+      try {
+        if (!uiState.user || !ALLOWED_USERS.includes(uiState.user)) openUserModal();
+      } catch (e) {}
+      try { renderUserViews(); } catch (e) {}
 
+      const infoEl = document.getElementById('prevInfo');
       try {
         const freshData = await callApiGet('init');
-        appData = freshData;
-        saveCachedData(freshData);
+        appData = {
+          users: freshData.users || ALLOWED_USERS,
+          machinesByUser: freshData.machinesByUser || { 'ごうだ': [], 'ゆうな': [] },
+          lastRecordsByUser: freshData.lastRecordsByUser || { 'ごうだ': {}, 'ゆうな': {} },
+          recentLogsByUser: freshData.recentLogsByUser || { 'ごうだ': [], 'ゆうな': [] }
+        };
+        saveCachedData(appData);
         renderUserViews();
       } catch (err) {
-        showToast('通信エラー：キャッシュ表示中です');
+        if (infoEl && infoEl.textContent === 'データを読み込み中...') {
+          infoEl.textContent = 'データ取得エラー：' + (err && err.message ? err.message : '通信に失敗しました');
+        }
+        showToast('通信エラー：' + (err && err.message ? err.message : '取得できませんでした'));
       }
     });
 
@@ -415,6 +426,7 @@
 
     function showToast(msg) {
       const t = document.getElementById('toast');
+      if (!t) return;
       t.textContent = msg;
       t.style.display = 'block';
       clearTimeout(window._toastTimer);
@@ -422,33 +434,42 @@
     }
 
     function renderUserViews() {
-      updateUserHeader();
+      try { updateUserHeader(); } catch (e) {}
       const user = uiState.user || 'ごうだ';
       const machines = (appData.machinesByUser && appData.machinesByUser[user]) || [];
       const select = document.getElementById('machineSelect');
-      const savedMachine = uiState.selectedMachineByUser[user] || select.value;
-      select.innerHTML = '';
+      if (select) {
+        if (!uiState.selectedMachineByUser || typeof uiState.selectedMachineByUser !== 'object') {
+          uiState.selectedMachineByUser = {};
+        }
+        const savedMachine = uiState.selectedMachineByUser[user] || select.value;
+        select.innerHTML = '';
 
-      machines.forEach(m => {
-        const opt = document.createElement('option');
-        opt.value = m.name;
-        opt.textContent = m.name;
-        select.appendChild(opt);
-      });
+        machines.forEach(m => {
+          const opt = document.createElement('option');
+          opt.value = m.name;
+          opt.textContent = m.name;
+          select.appendChild(opt);
+        });
 
-      if (savedMachine && machines.some(m => m.name === savedMachine)) {
-        select.value = savedMachine;
+        if (savedMachine && machines.some(m => m.name === savedMachine)) {
+          select.value = savedMachine;
+        }
       }
 
-      onMachineChange(true);
-      renderMachineList();
-      renderHistoryList();
+      try { onMachineChange(true); } catch (e) {}
+      try { renderMachineList(); } catch (e) {}
+      try { renderHistoryList(); } catch (e) {}
     }
 
     function onMachineChange(isRestore) {
       const user = uiState.user || 'ごうだ';
-      const name = document.getElementById('machineSelect').value;
+      const selectEl = document.getElementById('machineSelect');
+      const name = selectEl ? selectEl.value : '';
       if (name) {
+        if (!uiState.selectedMachineByUser || typeof uiState.selectedMachineByUser !== 'object') {
+          uiState.selectedMachineByUser = {};
+        }
         uiState.selectedMachineByUser[user] = name;
         persistUiState();
       }
@@ -462,6 +483,8 @@
       const draft = draftMap[name];
 
       const infoEl = document.getElementById('prevInfo');
+      if (!infoEl) return;
+
       if (!name) {
         infoEl.innerHTML = 'マシンが未登録です。「マシン登録」タブから追加してください。';
         return;
@@ -531,7 +554,7 @@
             note: note
           }
         });
-        if (uiState.draftByUser[uiState.user]) {
+        if (uiState.draftByUser && uiState.draftByUser[uiState.user]) {
           delete uiState.draftByUser[uiState.user][machine];
           persistUiState();
         }
@@ -577,6 +600,9 @@
         document.getElementById('newMachineName').value = '';
         document.getElementById('newMachinePosture').value = '';
         document.getElementById('newMachineNote').value = '';
+        if (!uiState.selectedMachineByUser || typeof uiState.selectedMachineByUser !== 'object') {
+          uiState.selectedMachineByUser = {};
+        }
         uiState.selectedMachineByUser[uiState.user] = name;
         persistUiState();
         appData = updated;
@@ -615,3 +641,217 @@
       const name = document.getElementById('editMachineNameInput').value.trim();
       const posture = document.getElementById('editMachinePostureInput').value.trim();
       const note = document.getElementById('editMachineNoteInput').value;
+
+      if (!name) {
+        showToast('マシン名を入力してください');
+        return;
+      }
+
+      const btn = document.getElementById('updateMachineBtn');
+      btn.disabled = true;
+      btn.textContent = '更新中...';
+
+      try {
+        const user = editingMachineTarget.user || uiState.user || 'ごうだ';
+        const updated = await callApiPost({
+          action: 'updateMachine',
+          payload: {
+            rowIndex: editingMachineTarget.rowIndex,
+            user: user,
+            name: name,
+            posture: posture,
+            note: note
+          }
+        });
+        if (!uiState.selectedMachineByUser || typeof uiState.selectedMachineByUser !== 'object') {
+          uiState.selectedMachineByUser = {};
+        }
+        uiState.selectedMachineByUser[user] = name;
+        persistUiState();
+        appData = updated;
+        saveCachedData(updated);
+        closeEditMachineModal();
+        renderUserViews();
+        showToast('マシン設定を更新しました');
+      } catch (err) {
+        showToast('更新失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '更新する';
+      }
+    }
+
+    async function confirmDeleteMachine(index) {
+      const user = uiState.user || 'ごうだ';
+      const machines = (appData.machinesByUser && appData.machinesByUser[user]) || [];
+      const target = machines[index];
+      if (!target) return;
+
+      const summary = `${target.name}（姿勢番号：${target.posture || '未設定'}）`;
+      if (!window.confirm('このマシン設定を削除しますか？\n\n' + summary)) {
+        return;
+      }
+
+      showToast('削除中...');
+      try {
+        const updated = await callApiPost({
+          action: 'deleteMachine',
+          payload: {
+            rowIndex: target.rowIndex
+          }
+        });
+        if (uiState.selectedMachineByUser && uiState.selectedMachineByUser[user] === target.name) {
+          delete uiState.selectedMachineByUser[user];
+          persistUiState();
+        }
+        appData = updated;
+        saveCachedData(updated);
+        renderUserViews();
+        showToast('マシン設定を削除しました');
+      } catch (err) {
+        showToast('削除失敗：' + err.message);
+      }
+    }
+
+    function openEditModal(index) {
+      const user = uiState.user || 'ごうだ';
+      const logs = (appData.recentLogsByUser && appData.recentLogsByUser[user]) || [];
+      const target = logs[index];
+      if (!target) return;
+
+      editingTarget = target;
+      document.getElementById('editRecordedAtLabel').textContent = '記録日時：' + target.recordedAt;
+      document.getElementById('editMachineInput').value = target.machine || '';
+      document.getElementById('editPostureInput').value = target.posture || '';
+      document.getElementById('editWeightInput').value = target.weight ?? '';
+      document.getElementById('editRepsInput').value = target.reps ?? '';
+      document.getElementById('editSetsInput').value = target.sets ?? '';
+      document.getElementById('editNoteInput').value = target.note || '';
+      document.getElementById('editModal').classList.add('show');
+    }
+
+    function closeEditModal() {
+      editingTarget = null;
+      document.getElementById('editModal').classList.remove('show');
+    }
+
+    async function submitUpdateLog() {
+      if (!editingTarget) return;
+      const machine = document.getElementById('editMachineInput').value.trim();
+      const posture = document.getElementById('editPostureInput').value.trim();
+      const weight = document.getElementById('editWeightInput').value;
+      const reps = document.getElementById('editRepsInput').value;
+      const sets = document.getElementById('editSetsInput').value;
+      const note = document.getElementById('editNoteInput').value;
+
+      if (!machine || weight === '') {
+        showToast('マシン名とウェイトを入力してください');
+        return;
+      }
+
+      const btn = document.getElementById('updateLogBtn');
+      btn.disabled = true;
+      btn.textContent = '更新中...';
+
+      try {
+        const updated = await callApiPost({
+          action: 'updateLog',
+          payload: {
+            rowIndex: editingTarget.rowIndex,
+            recordedAt: editingTarget.recordedAt,
+            user: editingTarget.user || uiState.user,
+            machine: machine,
+            posture: posture,
+            weight: weight,
+            reps: reps,
+            sets: sets,
+            note: note
+          }
+        });
+        appData = updated;
+        saveCachedData(updated);
+        closeEditModal();
+        renderUserViews();
+        showToast('記録を更新しました');
+      } catch (err) {
+        showToast('更新失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '更新する';
+      }
+    }
+
+    async function confirmDeleteLog(index) {
+      const user = uiState.user || 'ごうだ';
+      const logs = (appData.recentLogsByUser && appData.recentLogsByUser[user]) || [];
+      const target = logs[index];
+      if (!target) return;
+
+      const summary = `${target.recordedAt}\n${target.machine}：${target.weight}kg × ${target.reps}回 × ${target.sets}セット`;
+      if (!window.confirm('この記録を削除しますか？\n\n' + summary)) {
+        return;
+      }
+
+      showToast('削除中...');
+      try {
+        const updated = await callApiPost({
+          action: 'deleteLog',
+          payload: {
+            rowIndex: target.rowIndex,
+            recordedAt: target.recordedAt
+          }
+        });
+        appData = updated;
+        saveCachedData(updated);
+        renderUserViews();
+        showToast('記録を削除しました');
+      } catch (err) {
+        showToast('削除失敗：' + err.message);
+      }
+    }
+
+    function renderMachineList() {
+      const user = uiState.user || 'ごうだ';
+      const machines = (appData.machinesByUser && appData.machinesByUser[user]) || [];
+      const el = document.getElementById('machineList');
+      if (!el) return;
+      if (!machines.length) {
+        el.innerHTML = '<div style="color:#777;font-size:13px;">登録されたマシンはありません</div>';
+        return;
+      }
+      el.innerHTML = machines.map((m, idx) => `
+        <div class="list-item">
+          <div style="font-weight:bold;">${m.name} <span class="badge">${m.posture || '番号未設定'}</span></div>
+          ${m.note ? `<div style="font-size:12px;color:#5f6368;margin-top:4px;">${m.note}</div>` : ''}
+          <div class="item-actions">
+            <button type="button" class="mini-btn edit-btn" onclick="openEditMachineModal(${idx})">編集</button>
+            <button type="button" class="mini-btn del-btn" onclick="confirmDeleteMachine(${idx})">削除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function renderHistoryList() {
+      const user = uiState.user || 'ごうだ';
+      const logs = (appData.recentLogsByUser && appData.recentLogsByUser[user]) || [];
+      const el = document.getElementById('historyList');
+      if (!el) return;
+      if (!logs.length) {
+        el.innerHTML = '<div style="color:#777;font-size:13px;">まだ記録がありません</div>';
+        return;
+      }
+      el.innerHTML = logs.map((l, idx) => `
+        <div class="list-item">
+          <div style="font-size:12px;color:#5f6368;">記録日時：${l.recordedAt}</div>
+          <div style="font-weight:bold;margin:2px 0;">${l.machine}：${l.weight}kg × ${l.reps}回 × ${l.sets}セット</div>
+          <div style="font-size:12px;color:#0f766e;">姿勢番号: ${l.posture || '-'} ${l.note ? ' / ' + l.note : ''}</div>
+          <div class="item-actions">
+            <button type="button" class="mini-btn edit-btn" onclick="openEditModal(${idx})">修正</button>
+            <button type="button" class="mini-btn del-btn" onclick="confirmDeleteLog(${idx})">削除</button>
+          </div>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
