@@ -1,1 +1,551 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+  <meta name="theme-color" content="#0f766e">
+  <title>マシントレ記録</title>
+  <style>
+    :root {
+      --primary: #0f766e;
+      --primary-light: #f0fdfa;
+      --bg: #f4f6f9;
+      --card: #ffffff;
+      --text: #1f2937;
+      --sub: #6b7280;
+      --border: #d1d5db;
+    }
+    * { box-sizing: border-box; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+    body { margin: 0; background: var(--bg); color: var(--text); padding-bottom: 56px; }
+    header {
+      background: var(--primary); color: #fff; padding: 12px 16px;
+      display: flex; align-items: center; justify-content: space-between;
+      position: sticky; top: 0; z-index: 10;
+    }
+    .header-title { font-weight: bold; font-size: 17px; }
+    .user-badge-btn {
+      background: rgba(255,255,255,0.2); color: #fff; border: 1px solid rgba(255,255,255,0.45);
+      border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 700; cursor: pointer;
+    }
+    .tabs { display: flex; background: #fff; border-bottom: 1px solid var(--border); }
+    .tab { flex: 1; text-align: center; padding: 12px 4px; font-size: 14px; font-weight: 600; color: var(--sub); cursor: pointer; border-bottom: 3px solid transparent; }
+    .tab.active { color: var(--primary); border-bottom-color: var(--primary); }
+    .container { max-width: 540px; margin: 0 auto; padding: 14px; }
+    .panel { display: none; }
+    .panel.active { display: block; }
+    .card { background: var(--card); border-radius: 12px; padding: 16px; margin-bottom: 14px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); }
+    label { display: block; font-size: 13px; font-weight: 600; color: var(--sub); margin-bottom: 5px; margin-top: 12px; }
+    label:first-child { margin-top: 0; }
+    select, input[type="text"], input[type="number"] {
+      width: 100%; padding: 11px 12px; font-size: 16px; border: 1px solid var(--border); border-radius: 8px; background: #fff;
+    }
+    .row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
+    .prev-box { background: var(--primary-light); border: 1px solid #99f6e4; border-radius: 8px; padding: 10px 12px; margin-top: 10px; font-size: 13px; color: #115e59; line-height: 1.5; }
+    .btn {
+      width: 100%; padding: 14px; margin-top: 16px; background: var(--primary); color: #fff;
+      border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;
+    }
+    .btn:disabled { background: #9ca3af; }
+    .quick-btns { display: flex; gap: 6px; margin-top: 6px; }
+    .q-btn {
+      flex: 1; padding: 7px 4px; font-size: 12px; background: #f3f4f6; border: 1px solid var(--border);
+      border-radius: 6px; cursor: pointer; font-weight: 600;
+    }
+    .list-item { border-bottom: 1px solid #eee; padding: 10px 0; }
+    .list-item:last-child { border-bottom: none; }
+    .badge { display: inline-block; background: var(--primary-light); color: var(--primary); padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
+    .toast {
+      position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
+      background: #1f2937; color: #fff; padding: 10px 18px; border-radius: 8px;
+      font-size: 14px; display: none; z-index: 100; max-width: 90%; text-align: center;
+    }
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(17, 24, 39, 0.65);
+      display: none; align-items: center; justify-content: center; z-index: 50; padding: 16px;
+    }
+    .modal-backdrop.show { display: flex; }
+    .modal-card {
+      background: #fff; border-radius: 16px; padding: 24px 20px; width: 100%; max-width: 380px;
+      text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+    }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
+    .modal-sub { font-size: 13px; color: var(--sub); margin-bottom: 20px; }
+    .user-select-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .user-choice-btn {
+      padding: 18px 12px; font-size: 18px; font-weight: 700;
+      border: 2px solid var(--primary); background: var(--primary-light); color: var(--primary);
+      border-radius: 12px; cursor: pointer;
+    }
+    .user-choice-btn:active { background: var(--primary); color: #fff; }
+  </style>
+</head>
+<body>
+  <!-- ★ ここを自身のGAS WebアプリURL（.../exec）に書き換えてください -->
+  <script>
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw3N99mCUj01Bw2VkmpxclOIQTl9mxAAk7JXVISroVxdeRdmDeC-ZZUopZD9nvsOLBR/exec';
+  </script>
 
+  <header>
+    <div class="header-title">マシントレ記録</div>
+    <button type="button" id="currentUserBtn" class="user-badge-btn" onclick="openUserModal()">利用者：未選択 ▾</button>
+  </header>
+
+  <div class="tabs">
+    <div id="tab-record" class="tab active" onclick="switchTab('record')">記録する</div>
+    <div id="tab-machines" class="tab" onclick="switchTab('machines')">マシン登録</div>
+    <div id="tab-history" class="tab" onclick="switchTab('history')">履歴一覧</div>
+  </div>
+
+  <div class="container">
+    <div id="panel-record" class="panel active">
+      <div class="card">
+        <label>マシン選択</label>
+        <select id="machineSelect" onchange="onMachineChange()"></select>
+
+        <div id="prevInfo" class="prev-box">データを読み込み中...</div>
+
+        <label>姿勢の番号（シート・パッド位置）</label>
+        <input type="text" id="postureInput" placeholder="例: シート4 / 背中2" oninput="saveDraftState()">
+
+        <div class="row-3">
+          <div>
+            <label>ウェイト (kg)</label>
+            <input type="number" id="weightInput" step="0.5" inputmode="decimal" placeholder="40" oninput="saveDraftState()">
+          </div>
+          <div>
+            <label>回数 (rep)</label>
+            <input type="number" id="repsInput" inputmode="numeric" value="12" oninput="saveDraftState()">
+          </div>
+          <div>
+            <label>セット数</label>
+            <input type="number" id="setsInput" inputmode="numeric" value="3" oninput="saveDraftState()">
+          </div>
+        </div>
+        <div class="quick-btns">
+          <button type="button" class="q-btn" onclick="adjustWeight(-2.5)">-2.5kg</button>
+          <button type="button" class="q-btn" onclick="adjustWeight(-1)">-1kg</button>
+          <button type="button" class="q-btn" onclick="adjustWeight(1)">+1kg</button>
+          <button type="button" class="q-btn" onclick="adjustWeight(2.5)">+2.5kg</button>
+          <button type="button" class="q-btn" onclick="adjustWeight(5)">+5kg</button>
+        </div>
+
+        <label>メモ（任意）</label>
+        <input type="text" id="logNoteInput" placeholder="例: 余裕あり、次回重くする" oninput="saveDraftState()">
+
+        <button id="saveLogBtn" class="btn" onclick="submitLog()">記録を保存する</button>
+      </div>
+    </div>
+
+    <div id="panel-machines" class="panel">
+      <div class="card">
+        <label>マシン名（新規追加 / 既存上書き）</label>
+        <input type="text" id="newMachineName" placeholder="例: ペックフライ">
+
+        <label>姿勢の番号（デフォルト位置）</label>
+        <input type="text" id="newMachinePosture" placeholder="例: シート5 / アーム3">
+
+        <label>フォーム・設定メモ（任意）</label>
+        <input type="text" id="newMachineNote" placeholder="例: 肘を少し曲げて胸を張る">
+
+        <button id="saveMachineBtn" class="btn" onclick="submitMachine()">マシンを登録・更新する</button>
+      </div>
+
+      <div class="card">
+        <label id="machineListLabel">登録済みマシン一覧</label>
+        <div id="machineList"></div>
+      </div>
+    </div>
+
+    <div id="panel-history" class="panel">
+      <div class="card">
+        <label id="historyListLabel">直近のトレーニング記録</label>
+        <div id="historyList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div id="userModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">利用者を選択してください</div>
+      <div class="modal-sub">選択した利用者は保存され、次回以降も自動で選択されます。</div>
+      <div class="user-select-grid">
+        <button type="button" class="user-choice-btn" onclick="selectUser('ごうだ')">ごうだ</button>
+        <button type="button" class="user-choice-btn" onclick="selectUser('ゆうな')">ゆうな</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    const STATE_KEY = 'gh_machine_tracker_state_v1';
+    const CACHE_DATA_KEY = 'gh_machine_tracker_cache_v1';
+    const ALLOWED_USERS = ['ごうだ', 'ゆうな'];
+
+    let appData = {
+      users: ALLOWED_USERS,
+      machinesByUser: { 'ごうだ': [], 'ゆうな': [] },
+      lastRecordsByUser: { 'ごうだ': {}, 'ゆうな': {} },
+      recentLogsByUser: { 'ごうだ': [], 'ゆうな': [] }
+    };
+
+    let uiState = {
+      user: '',
+      activeTab: 'record',
+      selectedMachineByUser: {},
+      draftByUser: {}
+    };
+
+    function loadUiState() {
+      try {
+        const sRaw = sessionStorage.getItem(STATE_KEY);
+        const lRaw = localStorage.getItem(STATE_KEY);
+        const raw = lRaw || sRaw;
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && typeof parsed === 'object') {
+            uiState = Object.assign(uiState, parsed);
+          }
+        }
+      } catch (e) {}
+    }
+
+    function persistUiState() {
+      try {
+        const str = JSON.stringify(uiState);
+        localStorage.setItem(STATE_KEY, str);
+        sessionStorage.setItem(STATE_KEY, str);
+      } catch (e) {}
+    }
+
+    function loadCachedData() {
+      try {
+        const raw = localStorage.getItem(CACHE_DATA_KEY);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed && parsed.machinesByUser) appData = parsed;
+        }
+      } catch (e) {}
+    }
+
+    function saveCachedData(data) {
+      try {
+        localStorage.setItem(CACHE_DATA_KEY, JSON.stringify(data));
+      } catch (e) {}
+    }
+
+    async function callApiGet(action) {
+      const url = GAS_API_URL + '?action=' + encodeURIComponent(action || 'init');
+      const res = await fetch(url, { method: 'GET', redirect: 'follow' });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'API error');
+      return json.data;
+    }
+
+    async function callApiPost(payloadObj) {
+      const res = await fetch(GAS_API_URL, {
+        method: 'POST',
+        redirect: 'follow',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payloadObj)
+      });
+      const json = await res.json();
+      if (!json.ok) throw new Error(json.error || 'API error');
+      return json.data;
+    }
+
+    function saveDraftState() {
+      if (!uiState.user) return;
+      const machine = document.getElementById('machineSelect').value;
+      if (!machine) return;
+      if (!uiState.draftByUser[uiState.user]) uiState.draftByUser[uiState.user] = {};
+      uiState.draftByUser[uiState.user][machine] = {
+        posture: document.getElementById('postureInput').value,
+        weight: document.getElementById('weightInput').value,
+        reps: document.getElementById('repsInput').value,
+        sets: document.getElementById('setsInput').value,
+        note: document.getElementById('logNoteInput').value
+      };
+      persistUiState();
+    }
+
+    function openUserModal() {
+      document.getElementById('userModal').classList.add('show');
+    }
+
+    function closeUserModal() {
+      document.getElementById('userModal').classList.remove('show');
+    }
+
+    function selectUser(user) {
+      if (!ALLOWED_USERS.includes(user)) return;
+      uiState.user = user;
+      persistUiState();
+      closeUserModal();
+      renderUserViews();
+      showToast('利用者を「' + user + '」に設定しました');
+    }
+
+    function updateUserHeader() {
+      const btn = document.getElementById('currentUserBtn');
+      const u = uiState.user;
+      btn.textContent = u ? ('利用者：' + u + ' ▾') : '利用者：未選択 ▾';
+      document.getElementById('machineListLabel').textContent = (u || '利用者') + ' の登録済みマシン一覧';
+      document.getElementById('historyListLabel').textContent = (u || '利用者') + ' の直近記録';
+    }
+
+    window.addEventListener('DOMContentLoaded', async function() {
+      loadUiState();
+      loadCachedData();
+      updateUserHeader();
+      if (uiState.activeTab) {
+        switchTab(uiState.activeTab, true);
+      }
+      if (!uiState.user || !ALLOWED_USERS.includes(uiState.user)) {
+        openUserModal();
+      }
+      renderUserViews();
+
+      try {
+        const freshData = await callApiGet('init');
+        appData = freshData;
+        saveCachedData(freshData);
+        renderUserViews();
+      } catch (err) {
+        showToast('通信エラー：キャッシュ表示中です');
+      }
+    });
+
+    document.addEventListener('visibilitychange', function() {
+      if (document.visibilityState === 'hidden') {
+        saveDraftState();
+        persistUiState();
+      }
+    });
+
+    function switchTab(name, skipSave) {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+      const tabEl = document.getElementById('tab-' + name);
+      const panelEl = document.getElementById('panel-' + name);
+      if (tabEl && panelEl) {
+        tabEl.classList.add('active');
+        panelEl.classList.add('active');
+        uiState.activeTab = name;
+        if (!skipSave) persistUiState();
+      }
+    }
+
+    function showToast(msg) {
+      const t = document.getElementById('toast');
+      t.textContent = msg;
+      t.style.display = 'block';
+      clearTimeout(window._toastTimer);
+      window._toastTimer = setTimeout(() => { t.style.display = 'none'; }, 2500);
+    }
+
+    function renderUserViews() {
+      updateUserHeader();
+      const user = uiState.user || 'ごうだ';
+      const machines = (appData.machinesByUser && appData.machinesByUser[user]) || [];
+      const select = document.getElementById('machineSelect');
+      const savedMachine = uiState.selectedMachineByUser[user] || select.value;
+      select.innerHTML = '';
+
+      machines.forEach(m => {
+        const opt = document.createElement('option');
+        opt.value = m.name;
+        opt.textContent = m.name;
+        select.appendChild(opt);
+      });
+
+      if (savedMachine && machines.some(m => m.name === savedMachine)) {
+        select.value = savedMachine;
+      }
+
+      onMachineChange(true);
+      renderMachineList();
+      renderHistoryList();
+    }
+
+    function onMachineChange(isRestore) {
+      const user = uiState.user || 'ごうだ';
+      const name = document.getElementById('machineSelect').value;
+      if (name) {
+        uiState.selectedMachineByUser[user] = name;
+        persistUiState();
+      }
+
+      const machines = (appData.machinesByUser && appData.machinesByUser[user]) || [];
+      const lastMap = (appData.lastRecordsByUser && appData.lastRecordsByUser[user]) || {};
+      const draftMap = (uiState.draftByUser && uiState.draftByUser[user]) || {};
+
+      const machine = machines.find(m => m.name === name);
+      const last = lastMap[name];
+      const draft = draftMap[name];
+
+      const infoEl = document.getElementById('prevInfo');
+      if (!name) {
+        infoEl.innerHTML = 'マシンが未登録です。「マシン登録」タブから追加してください。';
+        return;
+      }
+
+      if (last) {
+        infoEl.innerHTML = `<strong>${user} 前回 (${last.recordedAt})</strong><br>${last.weight}kg × ${last.reps}回 × ${last.sets}セット｜姿勢番号：${last.posture || '未設定'}`;
+      } else {
+        infoEl.innerHTML = `<strong>${user} 初回記録</strong>：まだ履歴がありません${machine && machine.note ? '<br>メモ：' + machine.note : ''}`;
+      }
+
+      if (draft && isRestore) {
+        document.getElementById('postureInput').value = draft.posture ?? '';
+        document.getElementById('weightInput').value = draft.weight ?? '';
+        document.getElementById('repsInput').value = draft.reps ?? '12';
+        document.getElementById('setsInput').value = draft.sets ?? '3';
+        document.getElementById('logNoteInput').value = draft.note ?? '';
+      } else {
+        document.getElementById('postureInput').value = last && last.posture ? last.posture : (machine ? machine.posture : '');
+        document.getElementById('weightInput').value = last ? last.weight : '';
+        document.getElementById('repsInput').value = last ? last.reps : '12';
+        document.getElementById('setsInput').value = last ? last.sets : '3';
+        document.getElementById('logNoteInput').value = '';
+        saveDraftState();
+      }
+    }
+
+    function adjustWeight(delta) {
+      const el = document.getElementById('weightInput');
+      const cur = parseFloat(el.value) || 0;
+      el.value = Math.max(0, cur + delta);
+      saveDraftState();
+    }
+
+    async function submitLog() {
+      if (!uiState.user) {
+        openUserModal();
+        showToast('先に利用者を選択してください');
+        return;
+      }
+      const machine = document.getElementById('machineSelect').value;
+      const posture = document.getElementById('postureInput').value;
+      const weight = document.getElementById('weightInput').value;
+      const reps = document.getElementById('repsInput').value;
+      const sets = document.getElementById('setsInput').value;
+      const note = document.getElementById('logNoteInput').value;
+
+      if (!machine || weight === '') {
+        showToast('マシンとウェイトを入力してください');
+        return;
+      }
+
+      const btn = document.getElementById('saveLogBtn');
+      btn.disabled = true;
+      btn.textContent = '保存中...';
+
+      try {
+        const updated = await callApiPost({
+          action: 'saveLog',
+          payload: {
+            user: uiState.user,
+            machine: machine,
+            posture: posture,
+            weight: weight,
+            reps: reps,
+            sets: sets,
+            note: note
+          }
+        });
+        if (uiState.draftByUser[uiState.user]) {
+          delete uiState.draftByUser[uiState.user][machine];
+          persistUiState();
+        }
+        appData = updated;
+        saveCachedData(updated);
+        renderUserViews();
+        showToast(uiState.user + ' の記録と日時を保存しました');
+      } catch (err) {
+        showToast('保存失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = '記録を保存する';
+      }
+    }
+
+    async function submitMachine() {
+      if (!uiState.user) {
+        openUserModal();
+        showToast('先に利用者を選択してください');
+        return;
+      }
+      const name = document.getElementById('newMachineName').value.trim();
+      const posture = document.getElementById('newMachinePosture').value.trim();
+      const note = document.getElementById('newMachineNote').value.trim();
+
+      if (!name) {
+        showToast('マシン名を入力してください');
+        return;
+      }
+
+      const btn = document.getElementById('saveMachineBtn');
+      btn.disabled = true;
+      btn.textContent = '登録中...';
+
+      try {
+        const updated = await callApiPost({
+          action: 'saveMachine',
+          user: uiState.user,
+          name: name,
+          posture: posture,
+          note: note
+        });
+        document.getElementById('newMachineName').value = '';
+        document.getElementById('newMachinePosture').value = '';
+        document.getElementById('newMachineNote').value = '';
+        uiState.selectedMachineByUser[uiState.user] = name;
+        persistUiState();
+        appData = updated;
+        saveCachedData(updated);
+        renderUserViews();
+        showToast(uiState.user + ' のマシン設定を保存しました');
+      } catch (err) {
+        showToast('登録失敗：' + err.message);
+      } finally {
+        btn.disabled = false;
+        btn.textContent = 'マシンを登録・更新する';
+      }
+    }
+
+    function renderMachineList() {
+      const user = uiState.user || 'ごうだ';
+      const machines = (appData.machinesByUser && appData.machinesByUser[user]) || [];
+      const el = document.getElementById('machineList');
+      if (!machines.length) {
+        el.innerHTML = '<div style="color:#777;font-size:13px;">登録されたマシンはありません</div>';
+        return;
+      }
+      el.innerHTML = machines.map(m => `
+        <div class="list-item">
+          <div style="font-weight:bold;">${m.name} <span class="badge">${m.posture || '番号未設定'}</span></div>
+          ${m.note ? `<div style="font-size:12px;color:#5f6368;margin-top:4px;">${m.note}</div>` : ''}
+        </div>
+      `).join('');
+    }
+
+    function renderHistoryList() {
+      const user = uiState.user || 'ごうだ';
+      const logs = (appData.recentLogsByUser && appData.recentLogsByUser[user]) || [];
+      const el = document.getElementById('historyList');
+      if (!logs.length) {
+        el.innerHTML = '<div style="color:#777;font-size:13px;">まだ記録がありません</div>';
+        return;
+      }
+      el.innerHTML = logs.map(l => `
+        <div class="list-item">
+          <div style="font-size:12px;color:#5f6368;">記録日時：${l.recordedAt}</div>
+          <div style="font-weight:bold;margin:2px 0;">${l.machine}：${l.weight}kg × ${l.reps}回 × ${l.sets}セット</div>
+          <div style="font-size:12px;color:#0f766e;">姿勢番号: ${l.posture || '-'} ${l.note ? ' / ' + l.note : ''}</div>
+        </div>
+      `).join('');
+    }
+  </script>
+</body>
+</html>
