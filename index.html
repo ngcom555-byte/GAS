@@ -11,6 +11,8 @@
     :root {
       --primary: #0f766e;
       --primary-light: #f0fdfa;
+      --danger: #dc2626;
+      --danger-light: #fef2f2;
       --bg: #f4f6f9;
       --card: #ffffff;
       --text: #1f2937;
@@ -48,13 +50,22 @@
       border: none; border-radius: 8px; font-size: 16px; font-weight: bold; cursor: pointer;
     }
     .btn:disabled { background: #9ca3af; }
+    .btn-secondary {
+      background: #e5e7eb; color: #1f2937;
+    }
     .quick-btns { display: flex; gap: 6px; margin-top: 6px; }
     .q-btn {
       flex: 1; padding: 7px 4px; font-size: 12px; background: #f3f4f6; border: 1px solid var(--border);
       border-radius: 6px; cursor: pointer; font-weight: 600;
     }
-    .list-item { border-bottom: 1px solid #eee; padding: 10px 0; }
+    .list-item { border-bottom: 1px solid #eee; padding: 12px 0; }
     .list-item:last-child { border-bottom: none; }
+    .item-actions { display: flex; gap: 8px; margin-top: 8px; }
+    .mini-btn {
+      padding: 6px 12px; font-size: 12px; font-weight: 700; border-radius: 6px; cursor: pointer; border: 1px solid transparent;
+    }
+    .edit-btn { background: var(--primary-light); color: var(--primary); border-color: #99f6e4; }
+    .del-btn { background: var(--danger-light); color: var(--danger); border-color: #fecaca; }
     .badge { display: inline-block; background: var(--primary-light); color: var(--primary); padding: 2px 8px; border-radius: 99px; font-size: 12px; font-weight: 600; }
     .toast {
       position: fixed; bottom: 20px; left: 50%; transform: translateX(-50%);
@@ -67,24 +78,25 @@
     }
     .modal-backdrop.show { display: flex; }
     .modal-card {
-      background: #fff; border-radius: 16px; padding: 24px 20px; width: 100%; max-width: 380px;
-      text-align: center; box-shadow: 0 10px 25px rgba(0,0,0,0.2);
+      background: #fff; border-radius: 16px; padding: 22px 18px; width: 100%; max-width: 400px;
+      text-align: left; box-shadow: 0 10px 25px rgba(0,0,0,0.2); max-height: 90vh; overflow-y: auto;
     }
-    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 8px; }
-    .modal-sub { font-size: 13px; color: var(--sub); margin-bottom: 20px; }
+    .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 6px; text-align: center; }
+    .modal-sub { font-size: 13px; color: var(--sub); margin-bottom: 16px; text-align: center; }
     .user-select-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
     .user-choice-btn {
       padding: 18px 12px; font-size: 18px; font-weight: 700;
       border: 2px solid var(--primary); background: var(--primary-light); color: var(--primary);
       border-radius: 12px; cursor: pointer;
     }
-    .user-choice-btn:active { background: var(--primary); color: #fff; }
+    .modal-btns { display: flex; gap: 8px; margin-top: 16px; }
+    .modal-btns .btn { margin-top: 0; padding: 12px; font-size: 14px; }
   </style>
 </head>
 <body>
   <!-- ★ ここを自身のGAS WebアプリURL（.../exec）に書き換えてください -->
   <script>
-    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbw3N99mCUj01Bw2VkmpxclOIQTl9mxAAk7JXVISroVxdeRdmDeC-ZZUopZD9nvsOLBR/exec';
+    const GAS_API_URL = 'https://script.google.com/macros/s/AKfycbx0CVEWKB5D712agHvEicmsp5AqZVhnsFPqZkFfPP9UWAItsFNneOwPMQMTDUedZytF/exec';
   </script>
 
   <header>
@@ -107,12 +119,12 @@
         <div id="prevInfo" class="prev-box">データを読み込み中...</div>
 
         <label>姿勢の番号（シート・パッド位置）</label>
-        <input type="text" id="postureInput" placeholder="例: シート4 / 背中2" oninput="saveDraftState()">
+        <input type="text" id="postureInput" oninput="saveDraftState()">
 
         <div class="row-3">
           <div>
             <label>ウェイト (kg)</label>
-            <input type="number" id="weightInput" step="0.5" inputmode="decimal" placeholder="40" oninput="saveDraftState()">
+            <input type="number" id="weightInput" step="0.5" inputmode="decimal" oninput="saveDraftState()">
           </div>
           <div>
             <label>回数 (rep)</label>
@@ -132,7 +144,7 @@
         </div>
 
         <label>メモ（任意）</label>
-        <input type="text" id="logNoteInput" placeholder="例: 余裕あり、次回重くする" oninput="saveDraftState()">
+        <input type="text" id="logNoteInput" oninput="saveDraftState()">
 
         <button id="saveLogBtn" class="btn" onclick="submitLog()">記録を保存する</button>
       </div>
@@ -141,13 +153,13 @@
     <div id="panel-machines" class="panel">
       <div class="card">
         <label>マシン名（新規追加 / 既存上書き）</label>
-        <input type="text" id="newMachineName" placeholder="例: ペックフライ">
+        <input type="text" id="newMachineName">
 
         <label>姿勢の番号（デフォルト位置）</label>
-        <input type="text" id="newMachinePosture" placeholder="例: シート5 / アーム3">
+        <input type="text" id="newMachinePosture">
 
-        <label>フォーム・設定メモ（任意）</label>
-        <input type="text" id="newMachineNote" placeholder="例: 肘を少し曲げて胸を張る">
+        <label>メモ（任意）</label>
+        <input type="text" id="newMachineNote">
 
         <button id="saveMachineBtn" class="btn" onclick="submitMachine()">マシンを登録・更新する</button>
       </div>
@@ -166,6 +178,7 @@
     </div>
   </div>
 
+  <!-- 利用者選択モーダル -->
   <div id="userModal" class="modal-backdrop">
     <div class="modal-card">
       <div class="modal-title">利用者を選択してください</div>
@@ -173,6 +186,65 @@
       <div class="user-select-grid">
         <button type="button" class="user-choice-btn" onclick="selectUser('ごうだ')">ごうだ</button>
         <button type="button" class="user-choice-btn" onclick="selectUser('ゆうな')">ゆうな</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- マシン設定編集モーダル -->
+  <div id="editMachineModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">マシン設定を編集</div>
+      <div id="editMachineUserLabel" class="modal-sub"></div>
+
+      <label>マシン名</label>
+      <input type="text" id="editMachineNameInput">
+
+      <label>姿勢の番号</label>
+      <input type="text" id="editMachinePostureInput">
+
+      <label>メモ（任意）</label>
+      <input type="text" id="editMachineNoteInput">
+
+      <div class="modal-btns">
+        <button type="button" class="btn btn-secondary" onclick="closeEditMachineModal()">キャンセル</button>
+        <button type="button" id="updateMachineBtn" class="btn" onclick="submitUpdateMachine()">更新する</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- 履歴修正モーダル -->
+  <div id="editModal" class="modal-backdrop">
+    <div class="modal-card">
+      <div class="modal-title">記録を修正</div>
+      <div id="editRecordedAtLabel" class="modal-sub"></div>
+
+      <label>マシン名</label>
+      <input type="text" id="editMachineInput">
+
+      <label>姿勢番号</label>
+      <input type="text" id="editPostureInput">
+
+      <div class="row-3">
+        <div>
+          <label>ウェイト(kg)</label>
+          <input type="number" id="editWeightInput" step="0.5" inputmode="decimal">
+        </div>
+        <div>
+          <label>回数</label>
+          <input type="number" id="editRepsInput" inputmode="numeric">
+        </div>
+        <div>
+          <label>セット数</label>
+          <input type="number" id="editSetsInput" inputmode="numeric">
+        </div>
+      </div>
+
+      <label>メモ（任意）</label>
+      <input type="text" id="editNoteInput">
+
+      <div class="modal-btns">
+        <button type="button" class="btn btn-secondary" onclick="closeEditModal()">キャンセル</button>
+        <button type="button" id="updateLogBtn" class="btn" onclick="submitUpdateLog()">更新する</button>
       </div>
     </div>
   </div>
@@ -197,6 +269,9 @@
       selectedMachineByUser: {},
       draftByUser: {}
     };
+
+    let editingTarget = null;
+    let editingMachineTarget = null;
 
     function loadUiState() {
       try {
@@ -516,38 +591,27 @@
       }
     }
 
-    function renderMachineList() {
+    function openEditMachineModal(index) {
       const user = uiState.user || 'ごうだ';
       const machines = (appData.machinesByUser && appData.machinesByUser[user]) || [];
-      const el = document.getElementById('machineList');
-      if (!machines.length) {
-        el.innerHTML = '<div style="color:#777;font-size:13px;">登録されたマシンはありません</div>';
-        return;
-      }
-      el.innerHTML = machines.map(m => `
-        <div class="list-item">
-          <div style="font-weight:bold;">${m.name} <span class="badge">${m.posture || '番号未設定'}</span></div>
-          ${m.note ? `<div style="font-size:12px;color:#5f6368;margin-top:4px;">${m.note}</div>` : ''}
-        </div>
-      `).join('');
+      const target = machines[index];
+      if (!target) return;
+
+      editingMachineTarget = target;
+      document.getElementById('editMachineUserLabel').textContent = '利用者：' + (target.user || user);
+      document.getElementById('editMachineNameInput').value = target.name || '';
+      document.getElementById('editMachinePostureInput').value = target.posture || '';
+      document.getElementById('editMachineNoteInput').value = target.note || '';
+      document.getElementById('editMachineModal').classList.add('show');
     }
 
-    function renderHistoryList() {
-      const user = uiState.user || 'ごうだ';
-      const logs = (appData.recentLogsByUser && appData.recentLogsByUser[user]) || [];
-      const el = document.getElementById('historyList');
-      if (!logs.length) {
-        el.innerHTML = '<div style="color:#777;font-size:13px;">まだ記録がありません</div>';
-        return;
-      }
-      el.innerHTML = logs.map(l => `
-        <div class="list-item">
-          <div style="font-size:12px;color:#5f6368;">記録日時：${l.recordedAt}</div>
-          <div style="font-weight:bold;margin:2px 0;">${l.machine}：${l.weight}kg × ${l.reps}回 × ${l.sets}セット</div>
-          <div style="font-size:12px;color:#0f766e;">姿勢番号: ${l.posture || '-'} ${l.note ? ' / ' + l.note : ''}</div>
-        </div>
-      `).join('');
+    function closeEditMachineModal() {
+      editingMachineTarget = null;
+      document.getElementById('editMachineModal').classList.remove('show');
     }
-  </script>
-</body>
-</html>
+
+    async function submitUpdateMachine() {
+      if (!editingMachineTarget) return;
+      const name = document.getElementById('editMachineNameInput').value.trim();
+      const posture = document.getElementById('editMachinePostureInput').value.trim();
+      const note = document.getElementById('editMachineNoteInput').value;
